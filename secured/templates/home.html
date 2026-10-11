@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}SimpleBlog - Home{% endblock %}
+
+{% block header %}
+<div class="jumbotron jumbotron-fluid position-relative overlay-bottom header-gap">
+    <div class="container text-center my-5 py-5">
+        <h1 class="text-white mt-4 mb-4">Read. Write. Discuss.</h1>
+        <h1 class="text-white display-1 mb-5 hero-title">SimpleBlog</h1>
+        <form method="get" action="{{ url_for('home') }}" class="input-group home-search">
+            <input type="text" name="q" class="form-control border-light" placeholder="Search posts by keyword" value="{{ search_q }}">
+            <div class="input-group-append">
+                <button type="submit" class="btn btn-secondary px-4">Search</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <div class="container py-5">
+        <div class="section-title text-center position-relative mb-5">
+            <h6 class="d-inline-block position-relative text-secondary text-uppercase pb-2">
+                {% if search_q %}Search results{% else %}Latest{% endif %}
+            </h6>
+            <h1 class="display-4">
+                {% if search_q %}Results for "{{ search_q }}"{% else %}Recent Posts{% endif %}
+            </h1>
+        </div>
+        <div class="row">
+            {% for post in posts %}
+            <div class="col-lg-4 col-md-6 pb-4">
+                <a class="courses-list-item position-relative d-block overflow-hidden mb-2" href="{{ url_for('post_detail', post_id=post.id) }}">
+                    <img class="img-fluid" src="{{ url_for('static', filename='img/courses-' ~ (loop.index0 % 3 + 1) ~ '.jpg') }}" alt="">
+                    <div class="courses-text">
+                        <h4 class="text-center text-white px-3">{{ post.title }}</h4>
+                        <p class="text-center post-excerpt px-4 mb-0">{{ post.excerpt }}</p>
+                        <div class="border-top w-100 mt-3">
+                            <div class="d-flex justify-content-between p-4">
+                                <span class="text-white"><i class="fa fa-user mr-2"></i>{{ post.author }}</span>
+                                <span class="text-white post-card-meta"><i class="fa fa-calendar-alt mr-2"></i>{{ post.date }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% else %}
+            <div class="col-12 text-center">
+                {% if search_q %}
+                <p class="lead">No posts matched "{{ search_q }}".</p>
+                {% else %}
+                <p class="lead">No posts yet.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

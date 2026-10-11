@@ -1,0 +1,25 @@
+/* SimpleBlog additions on top of the Edukate template.
+   Replaces the template's inline style="" attributes so pages carry no inline styles
+   (keeps a strict Content-Security-Policy possible in the secured version). */
+
+.header-gap { margin-bottom: 90px; }
+.footer-gap { margin-top: 90px; }
+.footer-rule { border-color: rgba(255, 255, 255, .1) !important; }
+
+.hero-title { max-width: 700px; margin-left: auto; margin-right: auto; }
+
+.post-card-meta { font-size: .9rem; }
+.post-excerpt { color: #fff; opacity: .85; }
+
+.post-body { white-space: pre-wrap; }
+
+.comment-avatar { width: 45px; height: 45px; object-fit: cover; }
+
+.form-card { max-width: 560px; margin-left: auto; margin-right: auto; }
+.form-card .form-control { padding: 25px 20px; }
+.form-card textarea.form-control { padding: 15px 20px; }
+
+.flash-stack { position: relative; z-index: 2; }
+
+.nav-search { max-width: 220px; }
+.home-search { max-width: 500px; margin-left: auto; margin-right: auto; }

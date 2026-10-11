@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}SimpleBlog - Register{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <div class="container">
+        <div class="form-card bg-light p-5">
+            <div class="section-title text-center position-relative mb-4">
+                <h6 class="d-inline-block position-relative text-secondary text-uppercase pb-2">Join SimpleBlog</h6>
+                <h2 class="display-4">Register</h2>
+            </div>
+            <form method="post" action="{{ url_for('register') }}">
+                <div class="form-group">
+                    <input type="text" name="username" class="form-control border-0" placeholder="Username (3-30 letters, numbers, _)" required maxlength="30">
+                </div>
+                <div class="form-group">
+                    <input type="password" name="password" class="form-control border-0" placeholder="Password (6+ characters)" required minlength="6" maxlength="100">
+                </div>
+                <div class="form-group">
+                    <input type="password" name="confirm" class="form-control border-0" placeholder="Confirm password" required minlength="6" maxlength="100">
+                </div>
+                <button class="btn btn-primary btn-block py-3" type="submit">Create account</button>
+            </form>
+            <p class="text-center mt-4 mb-0">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
