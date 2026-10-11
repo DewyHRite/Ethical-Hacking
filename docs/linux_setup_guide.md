@@ -28,10 +28,79 @@ Both come preinstalled on Kali. If `git` is missing: `sudo apt install git`.
 
 ## 2. Clone the repo
 
+This is a **private repo**, and GitHub removed plain password
+authentication for git over HTTPS in 2021 — if you try the obvious thing
+and type your real GitHub password when prompted, it fails every time with
+`Invalid username or token. Password authentication is not supported for
+Git operations.`, no matter how many times you retry it. You need either an
+SSH key (recommended — set up once, works forever after) or a Personal
+Access Token used in place of the password.
+
+### Recommended: SSH key
+
+```bash
+ssh-keygen -t ed25519 -C "your-email@example.com"
+```
+
+Press **Enter** at all three prompts (default file location, empty
+passphrase is fine for a lab machine). Then print the public key:
+
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+
+Copy that single line (starts with `ssh-ed25519`). Add it to GitHub at
+**[github.com/settings/ssh/new](https://github.com/settings/ssh/new)**
+(account-wide — works for any repo you have access to) — title it anything,
+paste the key, click **Add SSH key**. If a password or 2FA prompt appears
+right after clicking, complete it; a dropped confirmation step is the most
+common reason the key doesn't actually save even though it looked like it
+worked.
+
+Then clone using the SSH URL, not the HTTPS one:
+
+```bash
+git clone git@github.com:DewyHRite/Ethical-Hacking.git simpleblog
+cd simpleblog
+```
+
+The first connection shows a host-key prompt — type `yes` and Enter, this
+only happens once per machine. No password prompt after that, ever.
+
+**Verify it worked** before you clone, if you want to catch a bad key
+early:
+
+```bash
+ssh -T git@github.com
+```
+
+Expect `Hi <your-username>!` (confirms an account-wide key) or `Hi
+<owner>/<repo>!` (confirms a **deploy key** — scoped to just that one repo
+instead of your whole account, which happens if you added the key through
+a repo's own Settings → Deploy Keys page rather than your personal SSH
+keys page; still works fine for cloning *this* repo, just won't help with
+any other private repo later). Either message means it's working. `git@
+github.com: Permission denied (publickey)` means the key wasn't actually
+saved on GitHub's side — go re-check
+[github.com/settings/keys](https://github.com/settings/keys) (or the
+repo's Deploy Keys page) for whether it's actually listed there, re-add if
+not, and try again. The key itself being correct on your machine doesn't
+help if GitHub never received it.
+
+### Alternative: Personal Access Token
+
+If you'd rather not set up SSH: generate one at
+[github.com/settings/tokens](https://github.com/settings/tokens) →
+**Generate new token (classic)** → tick the **`repo`** scope → **Generate
+token** → copy the `ghp_...` string it shows you (shown once only). Then:
+
 ```bash
 git clone https://github.com/DewyHRite/Ethical-Hacking.git simpleblog
 cd simpleblog
 ```
+
+When prompted, username is your GitHub username; for the password, **paste
+the token**, not your real GitHub password.
 
 It's a private repo, so `git clone` will prompt for GitHub credentials — use
 a [personal access token](https://github.com/settings/tokens) as the
@@ -161,6 +230,26 @@ isn't the same standard the rest of this guide was held to.
 ---
 
 ## Troubleshooting
+
+**`Invalid username or token. Password authentication is not supported for
+Git operations.`** when running `git clone https://...`: GitHub disabled
+real-password git auth in 2021. Typing your actual GitHub password here
+will never work, no matter how many times you retry — see §2 above and use
+either an SSH key or a Personal Access Token instead.
+
+**`git@github.com: Permission denied (publickey)`** when running `git
+clone git@github.com:...` or `ssh -T git@github.com`, even though
+`ssh-keygen` ran without error on your machine: the key is fine locally,
+the problem is that GitHub never actually saved it. Go check
+[github.com/settings/keys](https://github.com/settings/keys) — if your key
+isn't listed there, the "Add SSH key" click didn't go through (commonly
+because a password/2FA confirmation prompt appeared right after and got
+missed). Redo §2's "Recommended: SSH key" steps and watch for that prompt.
+
+**`gh: command not found` after `sudo apt install gh`** (`Unable to locate
+package gh`): GitHub CLI isn't in Kali's default repositories. Don't chase
+adding GitHub's own apt source for this — use the SSH key method in §2
+instead, it needs no extra packages at all.
 
 **`error: externally-managed-environment`** when running `pip install`
 directly (outside a venv): expected Kali/Debian behavior (PEP 668). Don't
