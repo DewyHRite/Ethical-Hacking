@@ -229,7 +229,51 @@ isn't the same standard the rest of this guide was held to.
 
 ---
 
+## Starting over (full reset)
+
+If anything's gotten tangled — a half-finished clone, a venv that won't
+activate right, repeated failed attempts left duplicate or nested folders
+(e.g. `~/simpleblog/simpleblog`) — don't try to untangle it piece by piece.
+Wipe it and redo it clean; the whole setup from a fresh clone to a running
+server takes a few minutes.
+
+```bash
+# leave the venv if you're in one
+deactivate 2>/dev/null
+
+# remove the cloned repo and the virtual environment
+cd ~
+rm -rf simpleblog
+rm -rf simpleblog-venv
+
+# redo the setup from §2 onward
+git clone git@github.com:DewyHRite/Ethical-Hacking.git simpleblog
+cd simpleblog
+python3 -m venv ~/simpleblog-venv
+source ~/simpleblog-venv/bin/activate
+cd vulnerable
+pip install -r requirements.txt
+python init_db.py
+python app.py
+```
+
+**Only do this if you haven't made changes inside `simpleblog/` you want to
+keep** — this deletes the folder outright, not just the `.git` history. If
+you're not sure, run `git status` inside `simpleblog/` first; anything it
+lists as modified or untracked will be lost.
+
+This does **not** touch your SSH key (`~/.ssh/id_ed25519`) or anything on
+GitHub — §2's authentication setup only needs doing once per machine, not
+once per reset.
+
+---
+
 ## Troubleshooting
+
+**`fatal: destination path 'simpleblog' already exists and is not an empty
+directory`**, or you've lost track of which folder you're actually in after
+several retried commands: see **Starting over**, above — don't try to
+manually sort out a half-finished clone, just wipe it and redo it clean.
 
 **`Invalid username or token. Password authentication is not supported for
 Git operations.`** when running `git clone https://...`: GitHub disabled
