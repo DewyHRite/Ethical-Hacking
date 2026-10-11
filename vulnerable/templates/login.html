@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}SimpleBlog - Log in{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <div class="container">
+        <div class="form-card bg-light p-5">
+            <div class="section-title text-center position-relative mb-4">
+                <h6 class="d-inline-block position-relative text-secondary text-uppercase pb-2">Welcome back</h6>
+                <h2 class="display-4">Log in</h2>
+            </div>
+            <form method="post" action="{{ url_for('login') }}">
+                <div class="form-group">
+                    <input type="text" name="username" class="form-control border-0" placeholder="Username" required autofocus>
+                </div>
+                <div class="form-group">
+                    <input type="password" name="password" class="form-control border-0" placeholder="Password" required>
+                </div>
+                <button class="btn btn-primary btn-block py-3" type="submit">Log in</button>
+            </form>
+            <p class="text-center mt-4 mb-0">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}SimpleBlog{% endblock %}</title>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="SimpleBlog - CNS3005 Assignment 1 (intentionally vulnerable build)" name="description">
+
+    <!-- Fonts, icons and template styles are all served locally (no third-party hosts) -->
+    <link href="{{ url_for('static', filename='vendor/fonts/fonts.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/simpleblog.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <!-- Navbar Start -->
+    <div class="container-fluid p-0">
+        <nav class="navbar navbar-expand-lg bg-white navbar-light py-3 py-lg-0 px-lg-5">
+            <a href="{{ url_for('home') }}" class="navbar-brand ml-lg-3">
+                <h1 class="m-0 text-uppercase text-primary"><i class="fa fa-pen-nib mr-3"></i>SimpleBlog</h1>
+            </a>
+            <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbarCollapse">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-between px-lg-3" id="navbarCollapse">
+                <div class="navbar-nav mx-auto py-0">
+                    <a href="{{ url_for('home') }}" class="nav-item nav-link {% if active == 'home' %}active{% endif %}">Home</a>
+                    {% if session.get('username') %}
+                    <a href="{{ url_for('post_new') }}" class="nav-item nav-link {% if active == 'new' %}active{% endif %}">New Post</a>
+                    <a href="{{ url_for('account_password') }}" class="nav-item nav-link">Change Password</a>
+                    {% endif %}
+                </div>
+                <form method="get" action="{{ url_for('home') }}" class="input-group nav-search mr-3 d-none d-lg-flex">
+                    <input type="text" name="q" class="form-control form-control-sm border-0" placeholder="Search posts" value="{{ request.args.get('q', '') }}">
+                    <div class="input-group-append">
+                        <button type="submit" class="btn btn-sm btn-secondary"><i class="fa fa-search"></i></button>
+                    </div>
+                </form>
+                {% if session.get('username') %}
+                <span class="mr-3 d-none d-lg-block">Signed in as <strong>{{ session['username'] }}</strong></span>
+                <a href="{{ url_for('logout') }}" class="btn btn-primary py-2 px-4 d-none d-lg-block">Log out</a>
+                {% else %}
+                <a href="{{ url_for('login') }}" class="nav-item nav-link mr-3 d-none d-lg-block {% if active == 'login' %}active{% endif %}">Log in</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary py-2 px-4 d-none d-lg-block">Register</a>
+                {% endif %}
+            </div>
+        </nav>
+    </div>
+    <!-- Navbar End -->
+
+    {% block header %}
+    {% if page_title %}
+    <div class="jumbotron jumbotron-fluid page-header position-relative overlay-bottom header-gap">
+        <div class="container text-center py-5">
+            <h1 class="text-white display-1">{{ page_title }}</h1>
+            <div class="d-inline-flex text-white mb-5">
+                <p class="m-0 text-uppercase"><a class="text-white" href="{{ url_for('home') }}">Home</a></p>
+                <i class="fa fa-angle-double-right pt-1 px-3"></i>
+                <p class="m-0 text-uppercase">{{ page_title }}</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% endblock %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="container flash-stack">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <!-- Footer Start -->
+    <div class="container-fluid position-relative overlay-top bg-dark text-white-50 py-5 footer-gap">
+        <div class="container mt-5 pt-5">
+            <div class="row">
+                <div class="col-md-6 mb-5">
+                    <a href="{{ url_for('home') }}" class="navbar-brand">
+                        <h1 class="mt-n2 text-uppercase text-white"><i class="fa fa-pen-nib mr-3"></i>SimpleBlog</h1>
+                    </a>
+                    <p class="m-0">A small blogging platform built for CNS3005 Ethical Hacking, Assignment 1.
+                        This build is intentionally vulnerable and must only be run on localhost.</p>
+                </div>
+                <div class="col-md-6 mb-5">
+                    <h3 class="text-white mb-4">Quick Links</h3>
+                    <div class="d-flex flex-column justify-content-start">
+                        <a class="text-white-50 mb-2" href="{{ url_for('home') }}"><i class="fa fa-angle-right mr-2"></i>Home</a>
+                        {% if not session.get('username') %}
+                        <a class="text-white-50 mb-2" href="{{ url_for('login') }}"><i class="fa fa-angle-right mr-2"></i>Log in</a>
+                        <a class="text-white-50 mb-2" href="{{ url_for('register') }}"><i class="fa fa-angle-right mr-2"></i>Register</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid bg-dark text-white-50 border-top py-4 footer-rule">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6 text-center text-md-left mb-3 mb-md-0">
+                    <p class="m-0">Copyright &copy; SimpleBlog. Course project, University of Technology, Jamaica.</p>
+                </div>
+                <div class="col-md-6 text-center text-md-right">
+                    <p class="m-0">Designed by <a class="text-white" href="https://htmlcodex.com">HTML Codex</a> Distributed by <a href="https://themewagon.com" target="_blank" rel="noopener">ThemeWagon</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Footer End -->
+
+    <!-- Back to Top -->
+    <a href="#" class="btn btn-lg btn-primary rounded-0 btn-lg-square back-to-top"><i class="fa fa-angle-double-up"></i></a>
+
+    <!-- JavaScript (served locally) -->
+    <script src="{{ url_for('static', filename='vendor/jquery/jquery-3.4.1.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/easing/easing.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+
+</html>

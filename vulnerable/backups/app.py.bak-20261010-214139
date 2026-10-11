@@ -1,0 +1,132 @@
+"""SimpleBlog - INTENTIONALLY VULNERABLE build (CNS3005 Assignment 1, Version 1).
+
+Run on localhost only. Never bind to 0.0.0.0 and never expose through a tunnel.
+
+Intentional flaws (everything else in this file is written normally):
+  V1-VUL-01  SQL injection in the login query            (login)
+  V1-VUL-02  Stored XSS in comments                       (added with comments)
+  V1-VUL-03  CSRF on post deletion                        (added with posts)
+Extra weakness documented for the report: plaintext passwords (see init_db.py).
+"""
+import os
+import re
+import sqlite3
+
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATABASE = os.environ.get("SIMPLEBLOG_DB", os.path.join(BASE_DIR, "simpleblog.db"))
+
+app = Flask(__name__)
+
+# Hard-coded demo secret. The secured version reads a random value from the environment.
+app.secret_key = "simpleblog-dev-key"
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+
+
+def get_db():
+    """One SQLite connection per request."""
+    if "db" not in g:
+        if not os.path.exists(DATABASE):
+            raise RuntimeError("Database missing. Run:  python init_db.py")
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_exc):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+@app.route("/")
+def home():
+    rows = get_db().execute(
+        "SELECT posts.id, posts.title, posts.body, posts.created_at, users.username AS author "
+        "FROM posts JOIN users ON users.id = posts.author_id "
+        "ORDER BY posts.created_at DESC, posts.id DESC"
+    ).fetchall()
+    posts = [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "author": r["author"],
+            "date": r["created_at"][:10],
+            "excerpt": (r["body"][:110] + "...") if len(r["body"]) > 110 else r["body"],
+        }
+        for r in rows
+    ]
+    return render_template("home.html", posts=posts, active="home")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if session.get("user_id"):
+        return redirect(url_for("home"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+
+        if not USERNAME_RE.match(username):
+            flash("Username must be 3-30 characters: letters, numbers, underscore.", "danger")
+        elif not 6 <= len(password) <= 100:
+            flash("Password must be 6-100 characters.", "danger")
+        elif password != confirm:
+            flash("Passwords do not match.", "danger")
+        else:
+            db = get_db()
+            try:
+                # Registration uses a parameterised query: only login is meant to be injectable.
+                db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+                db.commit()
+            except sqlite3.IntegrityError:
+                flash("That username is already taken.", "danger")
+            else:
+                flash("Account created. You can log in now.", "success")
+                return redirect(url_for("login"))
+    return render_template("register.html", active="register", page_title="Register")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("user_id"):
+        return redirect(url_for("home"))
+    if request.method == "POST":
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+
+        # VULNERABLE (V1-VUL-01, SQL injection): user input is pasted straight into the SQL
+        # string. A username such as   admin' --   ends the string early and comments out the
+        # password check. Fixed in v2 with a parameterised query.
+        query = ("SELECT id, username FROM users WHERE username = '" + username +
+                 "' AND password = '" + password + "'")
+        try:
+            user = get_db().execute(query).fetchone()
+        except sqlite3.Error:
+            flash("Login failed. Please try again.", "danger")
+            return render_template("login.html", active="login", page_title="Log in"), 400
+
+        if user:
+            session.clear()
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            flash("Welcome back, " + user["username"] + ".", "success")
+            return redirect(url_for("home"))
+        flash("Invalid username or password.", "danger")
+    return render_template("login.html", active="login", page_title="Log in")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You have been logged out.", "success")
+    return redirect(url_for("home"))
+
+
+if __name__ == "__main__":
+    # 127.0.0.1 only: the vulnerable build must never be reachable from other machines.
+    app.run(host="127.0.0.1", port=5000, debug=False)
