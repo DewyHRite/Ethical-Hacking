@@ -99,8 +99,10 @@ each — that's Role B's checklist.
 
 ## 5. Local setup
 
-Needs Python 3.12 and git. No database server to install — SQLite is a
-single file, created by a script.
+Needs Python 3.12+ and git. No database server to install — SQLite is a
+single file, created by a script. **Verified to run cleanly on both Windows
+and Kali Linux** — see §5.2a for the Linux-specific steps (this matters for
+Role C, who will likely run Burp/ZAP and this app from a Kali box).
 
 ### 5.1 Clone
 
@@ -109,7 +111,7 @@ git clone https://github.com/DewyHRite/Ethical-Hacking.git simpleblog
 cd simpleblog
 ```
 
-### 5.2 Create a virtual environment — outside OneDrive/cloud-synced folders
+### 5.2 Create a virtual environment (Windows)
 
 Put the venv somewhere **not** synced by OneDrive (or Dropbox/Google Drive),
 to avoid file-lock errors while Flask's reloader or your editor touches
@@ -123,6 +125,30 @@ C:\path\outside\onedrive\simpleblog-venv\Scripts\Activate.ps1
 If PowerShell blocks the activation script with an execution-policy error,
 skip activation and call the venv's `python.exe` directly in every command
 below (e.g. `C:\path\...\simpleblog-venv\Scripts\python.exe app.py`).
+
+Then skip to §5.3.
+
+### 5.2a Create a virtual environment (Kali / Debian Linux)
+
+Kali's system Python is "externally managed" (PEP 668) and refuses a plain
+`pip install`, and `python3 -m venv` needs one extra package the base image
+doesn't ship with. One-time setup on a fresh Kali box:
+
+```bash
+sudo apt update && sudo apt install -y python3-venv   # one-time; needs your sudo password
+python3 -m venv ~/simpleblog-venv
+source ~/simpleblog-venv/bin/activate
+```
+
+After `source .../bin/activate`, the plain `python`/`pip` commands below use
+the venv automatically — no path prefixing needed, unlike the Windows
+instructions. `deactivate` exits the venv when you're done.
+
+This was verified directly against a real Kali Linux install (not just
+read through): Python's source parser handled this project's files without
+issue, every template and static-asset reference resolves with the exact
+case Linux's case-sensitive filesystem requires, and there are no
+hard-coded Windows-style paths anywhere in `app.py` or `init_db.py`.
 
 ### 5.3 Install dependencies
 

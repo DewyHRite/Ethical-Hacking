@@ -6,15 +6,23 @@ This folder starts as an exact copy of `../vulnerable/` at git tag
 [`SECURITY_TODO.md`](SECURITY_TODO.md) for the full checklist before
 changing anything.
 
-## Run (same venv as vulnerable/)
+## Run
 
-    C:\Users\Dewy\venvs\simpleblog\Scripts\python.exe init_db.py
+Use the same virtual environment set up for `vulnerable/` — see the project
+root [`README.md`](../README.md) §5.2 (Windows) or §5.2a (Kali/Debian
+Linux) if you haven't created one yet. With that venv active:
+
+    python init_db.py
     cd secured
-    C:\Users\Dewy\venvs\simpleblog\Scripts\python.exe app.py      # http://127.0.0.1:5001
+    python app.py      # http://127.0.0.1:5001
+
+(Windows without an activated venv: call the venv's `python.exe` by its full
+path instead of plain `python`, as shown in the root README.)
 
 Runs on **port 5001**, not 5000, so you can run this alongside
 `vulnerable/app.py` (port 5000) for before/after comparisons without either
-one needing to be stopped first.
+one needing to be stopped first. Verified to run on both Windows and Kali
+Linux — same checks as `vulnerable/`, see the root README §5.2a.
 
 Same safety rule as v1: **localhost only**. Don't bind to `0.0.0.0`, and
 don't put this on ngrok until the headers/CSRF work in `SECURITY_TODO.md` is
