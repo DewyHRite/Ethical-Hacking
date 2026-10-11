@@ -150,6 +150,12 @@ issue, every template and static-asset reference resolves with the exact
 case Linux's case-sensitive filesystem requires, and there are no
 hard-coded Windows-style paths anywhere in `app.py` or `init_db.py`.
 
+**Full walkthrough with troubleshooting:**
+[`docs/linux_setup_guide.md`](docs/linux_setup_guide.md) — the steps above
+condensed; that guide has the complete flow (install, init both databases,
+run both versions side by side, a quick smoke test) plus fixes for the
+errors you're most likely to hit along the way.
+
 ### 5.3 Install dependencies
 
 ```bash
@@ -202,9 +208,11 @@ unfixed there and how to fix it.
 
 ```
 simpleblog/
-  README.md                 this file
-  docs/specification.md     full design spec, agent/review plan
-  template-original/        the untouched Edukate template (reference + licence)
+  README.md                   this file
+  docs/specification.md       full design spec, agent/review plan
+  docs/pentest_guide.md       Burp Suite / OWASP ZAP workflow for Part 3
+  docs/linux_setup_guide.md   full Kali/Debian setup + troubleshooting
+  template-original/          the untouched Edukate template (reference + licence)
   vulnerable/                Version 1 — intentionally vulnerable (tag: v1-vulnerable)
     app.py, init_db.py, requirements.txt
     templates/, static/

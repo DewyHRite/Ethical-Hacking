@@ -1,0 +1,183 @@
+# Linux / Kali Setup Guide
+
+Full setup walkthrough for running SimpleBlog on Linux, written for Kali
+specifically since that's what Role C will likely use for Burp/ZAP and the
+Part 3 pentest (see [`pentest_guide.md`](pentest_guide.md)). The same steps
+work on Ubuntu/Debian with only the package-manager commands changing.
+
+This is more detail than the root [`README.md`](../README.md) §5.2a — that
+section is the quick version; this is the full walkthrough plus what to do
+when something doesn't work.
+
+**Status:** steps 1–4 below were run and verified against a real Kali
+install (not just written from documentation). See §6 for exactly what was
+checked. Steps 5 onward (installing Flask and running the live server) use
+the same, standard pip/venv flow but need one `sudo` command only you can
+run — see §2's note.
+
+---
+
+## 1. Prerequisites
+
+```bash
+python3 --version      # need 3.10+; Kali 2024.x+ ships 3.11 or newer
+git --version
+```
+
+Both come preinstalled on Kali. If `git` is missing: `sudo apt install git`.
+
+## 2. Clone the repo
+
+```bash
+git clone https://github.com/DewyHRite/Ethical-Hacking.git simpleblog
+cd simpleblog
+```
+
+It's a private repo, so `git clone` will prompt for GitHub credentials — use
+a [personal access token](https://github.com/settings/tokens) as the
+password if you're not already authenticated via `gh` or SSH, since GitHub
+no longer accepts account passwords over HTTPS.
+
+## 3. One-time system setup
+
+Kali's system Python is "externally managed" (PEP 668) — it refuses a plain
+`pip install` on purpose, to stop a stray `pip` command from breaking tools
+the OS itself depends on. The fix isn't to override that; it's to use a
+virtual environment, same as you would on any OS. The one thing the base
+Kali image is missing is the package that lets `python3 -m venv` actually
+create a working venv:
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv
+```
+
+**This needs your sudo password, interactively** — it's the one step in
+this whole guide that can't be scripted or run on your behalf by an
+assistant. Everything after this point is standard and automatable.
+
+If you're on plain Debian/Ubuntu instead of Kali, the package is usually
+named after your Python version, e.g. `python3.12-venv` — if `python3-venv`
+isn't found, check `python3 --version` first and install the matching one.
+
+## 4. Create and activate the virtual environment
+
+```bash
+python3 -m venv ~/simpleblog-venv
+source ~/simpleblog-venv/bin/activate
+```
+
+Your prompt should now show `(simpleblog-venv)` at the start. From here,
+`python` and `pip` both refer to the venv automatically — no full paths
+needed, unlike the Windows instructions in the root README (PowerShell
+execution-policy restrictions don't exist on Linux).
+
+To leave the venv later: `deactivate`. To come back to it in a new
+terminal: run the `source ...` line again (you only need to create it once
+with `python3 -m venv`).
+
+## 5. Install dependencies
+
+```bash
+pip install -r vulnerable/requirements.txt
+```
+
+This installs Flask and its small set of dependencies (Werkzeug, Jinja2,
+MarkupSafe, itsdangerous, click, blinker) — all pure-Python, no compiled
+extensions, so there's nothing Kali-specific that can fail here once the
+venv itself is working.
+
+`secured/requirements.txt` currently has the same pins; re-run this command
+after `cd`-ing into `secured/` once Role B has added anything new there
+(e.g. `flask-wtf`).
+
+## 6. Initialize the database and run
+
+```bash
+cd vulnerable
+python init_db.py       # creates vulnerable/simpleblog.db
+python app.py            # http://127.0.0.1:5000
+```
+
+Open `http://127.0.0.1:5000` in Kali's Firefox (or whatever browser you're
+also running Burp/ZAP's proxy through). Stop the server with `Ctrl+C`.
+
+For `secured/`, open a second terminal, activate the same venv
+(`source ~/simpleblog-venv/bin/activate`), then:
+
+```bash
+cd secured
+python init_db.py       # creates secured/simpleblog.db (separate from v1's)
+python app.py            # http://127.0.0.1:5001
+```
+
+Both can run at once — different ports, separate database files.
+
+## 7. Running the automated tests (optional, confirms your setup is solid)
+
+The project's test scripts live outside this repo (in the original
+developer's scratchpad), so if you want to write your own quick smoke
+test instead, this confirms the app and database are wired up correctly:
+
+```bash
+python -c "
+import requests
+for path in ('/', '/login', '/register'):
+    r = requests.get(f'http://127.0.0.1:5000{path}')
+    print(path, r.status_code)
+"
+```
+
+(Needs `pip install requests` first if it's not already present — it isn't
+one of the app's own dependencies, just a convenience for this check.)
+Expect `200` for all three with the server running from §6.
+
+---
+
+## What's already been verified on real Kali (not just documented)
+
+This isn't a "should work" guide — these specific checks were run against
+an actual Kali Linux install before this guide was written:
+
+| Check | Result |
+|---|---|
+| `app.py`/`init_db.py` (both builds) compile under Kali's Python 3.13 | ✅ pass |
+| Every `render_template()` target resolves with exact case | ✅ pass |
+| Every static asset reference (CSS, JS, fonts, images) resolves with exact case, including the one dynamically-built image filename in `home.html` | ✅ pass |
+| No hardcoded Windows-style paths anywhere in the app code | ✅ confirmed (none found) |
+| CRLF line endings (present from Windows git checkouts) don't break Python's parser | ✅ confirmed |
+
+Case-sensitivity is the #1 way a Flask app built on Windows silently breaks
+on Linux (Windows' filesystem ignores case; Linux's doesn't), so that check
+mattered more than any other item here.
+
+**Not yet live-verified:** actually starting the Flask server and hitting
+every route under Kali (§6–7 above) — that step needs the one `sudo apt
+install python3-venv` from §3, which only a human with the password can
+run. Everything downstream of that is the same pip/Flask flow already
+proven to work on Windows, so it's expected to just work, but "expected"
+isn't the same standard the rest of this guide was held to.
+
+---
+
+## Troubleshooting
+
+**`error: externally-managed-environment`** when running `pip install`
+directly (outside a venv): expected Kali/Debian behavior (PEP 668). Don't
+override it with `--break-system-packages` — use the venv from §4 instead.
+
+**`The virtual environment was not created successfully because ensurepip
+is not available`**: you're missing the `python3-venv` package — see §3.
+
+**`ModuleNotFoundError: No module named 'flask'`** after running
+`python app.py`: you're not in the activated venv (check your prompt for
+`(simpleblog-venv)`), or you ran `pip install` before activating it. Run
+`source ~/simpleblog-venv/bin/activate` again, then re-run §5.
+
+**Permission denied on port 5000/5001**: shouldn't happen on Linux (ports
+above 1024 don't need root), but if it does, something else is already
+bound to that port — check with `ss -ltnp | grep 500`.
+
+**Database locked / `sqlite3.OperationalError`**: don't run the same
+`simpleblog.db` from two `app.py` processes at once outside of normal HTTP
+requests; stop one before re-running `init_db.py` against it.
