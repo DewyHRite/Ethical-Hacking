@@ -1,44 +1,113 @@
-"""SimpleBlog - Version 2 STARTING POINT (CNS3005 Assignment 1, "secured" build).
+"""SimpleBlog - Version 2 (CNS3005 Assignment 1, "secured" build).
 
-THIS FILE IS NOT SECURE YET. It is an exact copy of Version 1 (git tag
-`v1-vulnerable`), handed to Role B (Defender) as the starting point for Part 2
-("Lock It Down", 20 marks + bonus). Every VULNERABLE comment below is still
-live and still exploitable -- fixing them is Role B's work, reviewed by
-Megumi (security), Todo (queries), Inumaki (headers/requests) and Sukuna
-(adversarial) per docs/specification.md.
+Patched copy of Version 1 (git tag `v1-vulnerable`). Each fix keeps its V1-VUL id
+so the before/after is easy to find in the diff and in the report. Pre-patch
+files are in secured/backups/.
 
-See SECURITY_TODO.md in this folder for the full checklist (one item per
-vulnerability, tied to the assignment's four required measures) before
-changing anything below.
+Fixes applied (see SECURITY_TODO.md for the checklist):
+  V1-VUL-01  SQL injection in login      -> parameterised query, lookup by username only
+  V1-VUL-04  SQL injection in search     -> parameterised LIKE
+  V1-VUL-02a Stored XSS, post body       -> |safe removed in post_detail.html (autoescape)
+  V1-VUL-02b Stored XSS, comment body    -> |safe removed in post_detail.html (autoescape)
+  V1-VUL-03  CSRF on post deletion       -> per-session CSRF token on every POST
+  V1-VUL-05  CSRF on password change     -> CSRF token + current-password check
+  Bonus      Plaintext passwords         -> salted scrypt hashes (werkzeug.security)
+  Extra      Hard-coded secret key       -> random per-process key unless SECRET_KEY is set
+  Extra      Missing security headers    -> CSP, nosniff, frame deny, referrer, permissions
+  Extra      Cookie flags, GET logout    -> HttpOnly + SameSite=Lax cookie, logout is POST
 
-Run on localhost only, same as v1. This copy listens on port 5001 (not 5000)
-so v1 and v2 can run side by side locally for before/after comparisons.
-
-Still-open vulnerabilities (fix these, do not just remove the comments):
-  V1-VUL-01  SQL injection in the login query              (login)
-  V1-VUL-02a Stored XSS in post body                        (post_detail.html render)
-  V1-VUL-02b Stored XSS in comment body                      (post_detail.html render)
-  V1-VUL-03  CSRF on post deletion                           (post_delete)
-  V1-VUL-04  SQL injection in post search                    (home / search)
-  V1-VUL-05  CSRF on password change                         (account_password)
-Extra weakness documented for the report: plaintext passwords (see init_db.py);
-fixing this is the suggested bonus hardening measure (+2, bcrypt).
+Run on localhost only. This copy listens on port 5001 (not 5000) so v1 and v2 can
+run side by side for before/after comparisons.
 """
+import hmac
 import os
 import re
+import secrets
 import sqlite3
 
-from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+from flask import (Flask, abort, flash, g, redirect, render_template, request,
+                   session, url_for)
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.environ.get("SIMPLEBLOG_DB", os.path.join(BASE_DIR, "simpleblog.db"))
 
 app = Flask(__name__)
 
-# Hard-coded demo secret. The secured version reads a random value from the environment.
-app.secret_key = "simpleblog-dev-key"
+# FIXED (extra): the v1 key was hard-coded, so anyone who read the source could forge a
+# session cookie. Now a random key per process (or SECRET_KEY from the environment,
+# which keeps sessions valid across restarts). Sessions end when the server restarts.
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32)
+
+# FIXED (extra): cookie hardening. HttpOnly stops page scripts reading the session
+# cookie; SameSite=Lax stops it being sent on cross-site POSTs (defence in depth
+# only: localhost:8000 and localhost:5001 count as the SAME site, so the CSRF token
+# below is the real fix). Secure is off because the demo runs over plain HTTP.
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+    MAX_CONTENT_LENGTH=64 * 1024,
+)
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+MAX_TITLE, MAX_POST, MAX_COMMENT = 200, 10000, 2000
+
+# Verified against when a username does not exist, so a missing user takes about as
+# long to reject as a wrong password (avoids a username-enumeration timing signal).
+DUMMY_HASH = generate_password_hash("not-a-real-password")
+
+
+def get_csrf_token():
+    """Return this session's CSRF token, creating it on first use."""
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+app.jinja_env.globals["csrf_token"] = get_csrf_token
+
+
+@app.before_request
+def csrf_protect():
+    """FIXED (V1-VUL-03, V1-VUL-05): every state-changing request must carry the token
+    that was rendered into the form. A forged cross-site request rides the victim's
+    cookie but cannot read the token, so it is rejected before any route code runs."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        sent = request.form.get("csrf_token", "") or request.headers.get("X-CSRF-Token", "")
+        expected = session.get("csrf_token", "")
+        if not expected or not hmac.compare_digest(sent, expected):
+            abort(400, description="Invalid or missing CSRF token.")
+
+
+@app.after_request
+def security_headers(resp):
+    """FIXED (extra): headers that make the browser refuse common attack behaviours
+    even if a flaw slips through. No inline script or style exists in the templates,
+    so the CSP can stay strict. img-src data: is for the template's inline SVG icons."""
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data:; object-src 'none'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+    resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    if request.is_secure:
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if not request.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.errorhandler(400)
+def bad_request(err):
+    return render_template("error.html", page_title="Request rejected", active=None,
+                           message=err.description), 400
 
 
 def get_db():
@@ -63,25 +132,20 @@ def home():
     q = request.args.get("q", "").strip()
     db = get_db()
     if q:
-        # VULNERABLE (V1-VUL-04, SQL injection): the search keyword is pasted straight
-        # into a LIKE clause by string concatenation instead of a parameter. A payload
-        # such as
-        #   nonexistentxyz%' UNION SELECT id, username, password, created_at, role FROM users WHERE '1'='1' --
-        # closes the first LIKE string early, appends a UNION SELECT that pulls columns
-        # out of the users table (matched 1-for-1 against the 5 columns the posts query
-        # selects), and uses "--" to comment out the rest of the original statement
-        # (the second LIKE clause and the ORDER BY), so the attacker's SELECT is the one
-        # that actually returns rows. The result: usernames and plaintext passwords are
-        # dumped onto the search-results page. Fixed in v2 with a parameterised LIKE
-        # query (`LIKE ?` with `"%" + q + "%"` bound as a parameter, never concatenated).
+        # FIXED (V1-VUL-04, SQL injection): v1 pasted the keyword into the LIKE clause by
+        # string concatenation, so a UNION SELECT payload could dump the users table.
+        # Now the SQL text is fixed and the keyword is bound as a parameter, so SQLite
+        # treats it purely as data whatever characters it contains. The % wildcards live
+        # in the Python string, never the user's input.
         query = (
             "SELECT posts.id, posts.title, posts.body, posts.created_at, users.username AS author "
             "FROM posts JOIN users ON users.id = posts.author_id "
-            "WHERE posts.title LIKE '%" + q + "%' OR posts.body LIKE '%" + q + "%' "
+            "WHERE posts.title LIKE ? OR posts.body LIKE ? "
             "ORDER BY posts.created_at DESC, posts.id DESC"
         )
+        pattern = "%" + q[:100] + "%"
         try:
-            rows = db.execute(query).fetchall()
+            rows = db.execute(query, (pattern, pattern)).fetchall()
         except sqlite3.Error:
             flash("Search failed. Please try a different keyword.", "danger")
             rows = []
@@ -122,8 +186,9 @@ def register():
         else:
             db = get_db()
             try:
-                # Registration uses a parameterised query: only login is meant to be injectable.
-                db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+                # FIXED (bonus): store a salted scrypt hash, never the password itself.
+                db.execute("INSERT INTO users (username, password) VALUES (?, ?)",
+                           (username, generate_password_hash(password)))
                 db.commit()
             except sqlite3.IntegrityError:
                 flash("That username is already taken.", "danger")
@@ -141,19 +206,24 @@ def login():
         username = request.form.get("username", "")
         password = request.form.get("password", "")
 
-        # VULNERABLE (V1-VUL-01, SQL injection): user input is pasted straight into the SQL
-        # string. A username such as   admin' --   ends the string early and comments out the
-        # password check. Fixed in v2 with a parameterised query.
-        query = ("SELECT id, username FROM users WHERE username = '" + username +
-                 "' AND password = '" + password + "'")
+        # FIXED (V1-VUL-01, SQL injection): v1 built the query by concatenation, so
+        # admin' -- commented out the password check. Now the username is a bound
+        # parameter, and the password is NOT in the SQL at all: the stored hash is
+        # fetched and compared in Python with check_password_hash.
         try:
-            user = get_db().execute(query).fetchone()
+            row = get_db().execute(
+                "SELECT id, username, password FROM users WHERE username = ?", (username,)
+            ).fetchone()
         except sqlite3.Error:
             flash("Login failed. Please try again.", "danger")
             return render_template("login.html", active="login", page_title="Log in"), 400
 
+        stored = row["password"] if row else DUMMY_HASH
+        ok = check_password_hash(stored, password)
+        user = row if (row and ok) else None
+
         if user:
-            session.clear()
+            session.clear()  # new session on login (prevents session fixation)
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             flash("Welcome back, " + user["username"] + ".", "success")
@@ -162,8 +232,9 @@ def login():
     return render_template("login.html", active="login", page_title="Log in")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
+    # FIXED (extra): logout changes state, so it is POST + CSRF token, not a GET link.
     session.clear()
     flash("You have been logged out.", "success")
     return redirect(url_for("home"))
@@ -202,9 +273,11 @@ def post_new():
         body = request.form.get("body", "").strip()
         if not title or not body:
             flash("Title and body are required.", "danger")
+        elif len(title) > MAX_TITLE or len(body) > MAX_POST:
+            flash("Title or body is too long.", "danger")
         else:
-            # Parameterised insert: storage itself is safe. The XSS vectors (V1-VUL-02a/b)
-            # live entirely in how post_detail.html RENDERS this body later, not here.
+            # Parameterised insert. The XSS fix (V1-VUL-02a/b) is on output: the body
+            # is stored as typed and escaped when post_detail.html renders it.
             db = get_db()
             db.execute(
                 "INSERT INTO posts (author_id, title, body) VALUES (?, ?, ?)",
@@ -239,6 +312,8 @@ def post_edit(post_id):
         body = request.form.get("body", "").strip()
         if not title or not body:
             flash("Title and body are required.", "danger")
+        elif len(title) > MAX_TITLE or len(body) > MAX_POST:
+            flash("Title or body is too long.", "danger")
         else:
             db.execute(
                 "UPDATE posts SET title = ?, body = ?, updated_at = datetime('now') WHERE id = ?",
@@ -263,13 +338,10 @@ def post_delete(post_id):
     if post is None:
         flash("Post not found.", "danger")
         return redirect(url_for("home"))
-    # VULNERABLE (V1-VUL-03, CSRF): this state-changing request requires no CSRF token
-    # and no re-authentication -- only a valid session cookie. The one check that does
-    # run is ownership (author_id == session user), so a forged cross-site request
-    # cannot delete an arbitrary post; what it CAN do is trick an already-logged-in
-    # victim into deleting their OWN post, by loading an auto-submitting form that
-    # targets this exact URL from an attacker-controlled page (classic CSRF). Fixed in
-    # v2 with a per-session CSRF token validated on this route before any DELETE runs.
+    # FIXED (V1-VUL-03, CSRF): in v1 only the session cookie was needed, so an attacker
+    # page could auto-submit a form and delete the logged-in victim's post. The
+    # before_request hook now rejects this POST unless it carries the session's CSRF
+    # token, which a cross-site page cannot read. The ownership check below remains.
     if post["author_id"] != session["user_id"]:
         flash("You can only delete your own posts.", "danger")
         return redirect(url_for("post_detail", post_id=post_id))
@@ -293,9 +365,10 @@ def post_comment(post_id):
     if not body:
         flash("Comment cannot be empty.", "danger")
         return redirect(url_for("post_detail", post_id=post_id))
-    # Parameterised insert: storage itself is safe (no SQL injection here). The body is
-    # saved exactly as submitted, with no HTML sanitisation -- that is intentional, and
-    # is what feeds V1-VUL-02b once post_detail.html renders it with |safe.
+    if len(body) > MAX_COMMENT:
+        flash("Comment is too long.", "danger")
+        return redirect(url_for("post_detail", post_id=post_id))
+    # Parameterised insert. Stored as typed; escaped on output (V1-VUL-02b fix).
     db.execute(
         "INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?)",
         (post_id, session["user_id"], body),
@@ -311,24 +384,27 @@ def account_password():
         flash("Please log in.", "danger")
         return redirect(url_for("login"))
     if request.method == "POST":
+        current = request.form.get("current_password", "")
         new_password = request.form.get("new_password", "")
         confirm = request.form.get("confirm", "")
-        if not 6 <= len(new_password) <= 100:
+        db = get_db()
+        row = db.execute("SELECT password FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        if row is None or not check_password_hash(row["password"], current):
+            flash("Current password is incorrect.", "danger")
+        elif not 6 <= len(new_password) <= 100:
             flash("Password must be 6-100 characters.", "danger")
         elif new_password != confirm:
             flash("Passwords do not match.", "danger")
         else:
-            # VULNERABLE (V1-VUL-05, CSRF): no CSRF token on this route, and -- by
-            # design decision, documented in dev-notes.md -- no CURRENT-password field
-            # is requested either. Any POST that rides the victim's session cookie
-            # silently changes their password, which is the cleanest possible CSRF demo
-            # (a hidden auto-submitting form on an attacker page takes over the account
-            # with no information about the old password needed). Fixed in v2 with a
-            # CSRF token AND a required current-password confirmation check.
-            get_db().execute(
-                "UPDATE users SET password = ? WHERE id = ?", (new_password, session["user_id"])
+            # FIXED (V1-VUL-05, CSRF): v1 had no token and no current-password field, so a
+            # hidden form on an attacker page could take over the account. Now the CSRF
+            # token is enforced (before_request) AND the current password is required,
+            # which an attacker never knows. New password is stored as a salted hash.
+            db.execute(
+                "UPDATE users SET password = ? WHERE id = ?",
+                (generate_password_hash(new_password), session["user_id"]),
             )
-            get_db().commit()
+            db.commit()
             flash("Password updated.", "success")
             return redirect(url_for("home"))
     return render_template("account_password.html", active=None, page_title="Change Password")
@@ -336,6 +412,6 @@ def account_password():
 
 if __name__ == "__main__":
     # 127.0.0.1 only. Port 5001 so this can run alongside vulnerable/app.py (port 5000)
-    # for before/after comparisons. Still localhost-only until the fixes below land --
-    # do not expose this port with ngrok until SECURITY_TODO.md is complete.
+    # for before/after comparisons. May be exposed with ngrok for the Part 4 headers
+    # scan only (secured app only, never vulnerable/), then shut down.
     app.run(host="127.0.0.1", port=5001, debug=False)

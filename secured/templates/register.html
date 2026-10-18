@@ -10,6 +10,7 @@
                 <h2 class="display-4">Register</h2>
             </div>
             <form method="post" action="{{ url_for('register') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <input type="text" name="username" class="form-control border-0" placeholder="Username (3-30 letters, numbers, _)" required maxlength="30">
                 </div>

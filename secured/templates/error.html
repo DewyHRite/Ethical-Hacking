@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}SimpleBlog - Request rejected{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <div class="container">
+        <div class="form-card bg-light p-5 text-center">
+            <h2 class="mb-3">Request rejected</h2>
+            <p>{{ message }}</p>
+            <a href="{{ url_for('home') }}" class="btn btn-primary py-2 px-4">Back to home</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

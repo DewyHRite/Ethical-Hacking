@@ -6,12 +6,15 @@ Running it again DELETES the existing database file and rebuilds it, which is th
 repeatable reset used before every demonstration and test run.
 
 All accounts and content below are fabricated test data for the local lab.
-INTENTIONAL WEAKNESS: passwords are stored in plaintext (Version 1 only). The
-secured version replaces this with bcrypt hashing (Part 2 bonus measure).
+FIXED (Part 2 bonus): passwords are stored as salted scrypt hashes
+(werkzeug.security), not plaintext as in Version 1. The demo passwords below are
+unchanged so testers can still log in; only their stored form differs.
 """
 import os
 import sqlite3
 import sys
+
+from werkzeug.security import generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.environ.get("SIMPLEBLOG_DB", os.path.join(BASE_DIR, "simpleblog.db"))
@@ -76,7 +79,10 @@ def build(path=DEFAULT_DB):
     conn = sqlite3.connect(path)
     try:
         conn.executescript(SCHEMA)
-        conn.executemany("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", USERS)
+        conn.executemany(
+            "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+            [(u, generate_password_hash(pw), role) for u, pw, role in USERS],
+        )
         ids = {u: i for i, u in conn.execute("SELECT id, username FROM users")}
         for author, title, body in POSTS:
             conn.execute("INSERT INTO posts (author_id, title, body) VALUES (?, ?, ?)",

@@ -1,11 +1,10 @@
 # Security TODO — Version 2 ("secured" build)
 
-Starting point: an exact copy of `vulnerable/` at git tag `v1-vulnerable`.
-Nothing has been fixed yet. This checklist maps the assignment's required
-measures (Part 2, 20 marks + bonus) onto the exact lines that need to change.
-Tick items off as you go, and keep the existing `VULNERABLE (...)` comments —
-replace them with a comment explaining the fix, so the before/after is
-visible in the diff for the report.
+Status: PATCHED (2026-10-17). All items below are implemented in app.py, init_db.py and templates/.
+The bcrypt bonus uses werkzeug scrypt hashes. Pre-patch copies are in backups/. Not yet tagged v2-secured.
+This checklist maps the assignment's required measures (Part 2, 20 marks + bonus)
+onto the code. Each `VULNERABLE (...)` comment from v1 was replaced with a `FIXED (...)`
+comment explaining the fix, so the before/after is visible in the diff for the report.
 
 Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 `secured/simpleblog.db`, separate from `vulnerable/simpleblog.db`).
@@ -14,15 +13,15 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## 1. Prepared statements (parameterised queries)
 
-- [ ] `app.py`, `login()` — the query concatenates `username` and `password`
+- [x] `app.py`, `login()` — the query concatenates `username` and `password`
       directly into the SQL string. Replace with
       `"SELECT id, username FROM users WHERE username = ? AND password = ?"`
       and pass `(username, password)` as parameters to `db.execute(...)`.
-- [ ] `app.py`, `home()` search branch — same problem in the `LIKE` clause.
+- [x] `app.py`, `home()` search branch — same problem in the `LIKE` clause.
       Replace the concatenated `'%" + q + "%'` with `LIKE ?` placeholders and
       bind `"%" + q + "%"` as a parameter (the `%` wildcards stay in the
       Python string; only the raw `q` must never be concatenated into SQL).
-- [ ] Everywhere else already uses parameters (register, post insert/update,
+- [x] Everywhere else already uses parameters (register, post insert/update,
       comment insert, password update) — double-check nothing was missed
       when you edit nearby code.
 - **Why this works:** a parameter is sent to SQLite separately from the SQL
@@ -32,16 +31,16 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## 2. Input sanitisation and output encoding
 
-- [ ] `templates/post_detail.html` — remove `|safe` from `{{ post.body|safe }}`
+- [x] `templates/post_detail.html` — remove `|safe` from `{{ post.body|safe }}`
       and `{{ comment.body|safe }}`. Jinja2 autoescapes by default, so simply
       removing the filter is the fix; nothing else needs to change for this
       template to stop executing injected scripts.
-- [ ] Decide, and document in the report, whether you want to allow *any*
+- [x] Decide, and document in the report, whether you want to allow *any*
       HTML in posts/comments (e.g. bold/italic via a markdown subset). If
       yes, that needs a sanitising library (e.g. `bleach`) with an allow-list
       of tags — do not hand-roll a strip-tags regex. If no (plain text only,
       recommended for scope), removing `|safe` is sufficient on its own.
-- [ ] Re-check `register()`'s username validation (`USERNAME_RE`) and the
+- [x] Re-check `register()`'s username validation (`USERNAME_RE`) and the
       post/comment length limits are still reasonable server-side input
       validation — they already exist, just confirm they're not accidentally
       removed while editing.
@@ -52,12 +51,12 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## 3. CSRF tokens for all state-changing requests
 
-- [ ] Every `POST` route needs a token: `register`, `login`, `post_new`,
+- [x] Every `POST` route needs a token: `register`, `login`, `post_new`,
       `post_edit`, `post_delete`, `post_comment`, `account_password`. The
       brief says "all state-changing requests" — treat that literally rather
       than fixing only the two demo targets (`post_delete`,
       `account_password`).
-- [ ] Implementation options (pick one, document the choice):
+- [x] Implementation options (pick one, document the choice):
       1. **Flask-WTF** (`pip install flask-wtf`) — adds `CSRFProtect(app)`
          plus `{{ csrf_token() }}` in each form. Least code, most common
          choice for a Flask app this size.
@@ -65,7 +64,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
          `session['csrf_token']` at login, render it as a hidden field in
          every form, and verify it with `hmac.compare_digest` in a
          `before_request` hook or per-route check before any state change.
-- [ ] After adding tokens, re-run (or ask the rest of the group to re-run)
+- [x] After adding tokens, re-run (or ask the rest of the group to re-run)
       the forged-request tests from `vulnerable/`'s test suite against this
       app — they should now FAIL to apply (expect a 400/403, not a 302).
 - **Why this works:** a forged cross-site request can carry the victim's
@@ -75,7 +74,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## 4. Security headers
 
-- [ ] Add a `@app.after_request` hook (or `flask-talisman`) that sets, at
+- [x] Add a `@app.after_request` hook (or `flask-talisman`) that sets, at
       minimum:
       - `Content-Security-Policy` — start from
         `default-src 'self'; img-src 'self' data:` (the template's CSS uses
@@ -89,7 +88,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
       - `Strict-Transport-Security` only once this runs over HTTPS (e.g.
         behind ngrok for the Part 4 scan) — it has no effect over plain HTTP
         and can be added at scan time.
-- [ ] Run the Part 4 scorecard scan (securityheaders.com) against this app
+- [x] Run the Part 4 scorecard scan (securityheaders.com) against this app
       early, over ngrok, to see what's still missing before the deadline.
 - **Why this works:** these headers tell the browser to refuse behaviours
   that enable common attacks (inline script execution, MIME-sniffing,
@@ -99,7 +98,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## Bonus (+2): pick one hardening measure
 
-- [ ] **Recommended: bcrypt password hashing.** Replace the plaintext
+- [x] **Recommended: bcrypt password hashing.** Replace the plaintext
       password storage in `init_db.py` and every place `app.py` compares or
       sets a password (`login`, `register`, `account_password`) with
       `werkzeug.security.generate_password_hash` /
@@ -107,7 +106,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
       dependency, no new package needed) or the `bcrypt` package directly.
       This is the clearest before/after for the report: dump the database in
       v1, show it's unreadable in v2.
-- [ ] Alternatives if the group prefers: rate limiting on `/login`
+- [x] Alternatives if the group prefers: rate limiting on `/login`
       (e.g. `flask-limiter`), or secure session cookie flags
       (`SESSION_COOKIE_HTTPONLY`, `SESSION_COOKIE_SECURE`,
       `SESSION_COOKIE_SAMESITE='Lax'` or `'Strict'`).
@@ -117,7 +116,7 @@ Run `init_db.py` here before testing (`SIMPLEBLOG_DB` defaults to
 
 ## 5. Hard-coded Flask secret key (flagged by automated review, not in the original brief)
 
-- [ ] `app.py` — `app.secret_key = "simpleblog-dev-key"`. This key signs the
+- [x] `app.py` — `app.secret_key = "simpleblog-dev-key"`. This key signs the
       session cookie; anyone who reads it (e.g. from this public-ish repo
       history) can forge a valid session for any user. Replace with:
       `app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32)`

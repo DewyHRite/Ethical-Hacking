@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}SimpleBlog - {{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <div class="container">
+        <div class="form-card bg-light p-5">
+            <div class="section-title text-center position-relative mb-4">
+                <h6 class="d-inline-block position-relative text-secondary text-uppercase pb-2">
+                    {% if post %}Update your post{% else %}Share something new{% endif %}
+                </h6>
+                <h2 class="display-4">{{ page_title }}</h2>
+            </div>
+            <form method="post" action="{{ form_action }}">
+                <div class="form-group">
+                    <input type="text" name="title" class="form-control border-0" placeholder="Title"
+                           value="{{ post.title if post else '' }}" required maxlength="200">
+                </div>
+                <div class="form-group">
+                    <textarea name="body" class="form-control border-0" rows="8"
+                              placeholder="Write your post..." required>{{ post.body if post else '' }}</textarea>
+                </div>
+                <button class="btn btn-primary btn-block py-3" type="submit">
+                    {% if post %}Save changes{% else %}Publish{% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

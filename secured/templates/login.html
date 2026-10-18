@@ -10,6 +10,7 @@
                 <h2 class="display-4">Log in</h2>
             </div>
             <form method="post" action="{{ url_for('login') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <input type="text" name="username" class="form-control border-0" placeholder="Username" required autofocus>
                 </div>

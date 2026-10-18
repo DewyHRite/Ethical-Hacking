@@ -12,6 +12,7 @@
                 <h2 class="display-4">{{ page_title }}</h2>
             </div>
             <form method="post" action="{{ form_action }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <input type="text" name="title" class="form-control border-0" placeholder="Title"
                            value="{{ post.title if post else '' }}" required maxlength="200">
