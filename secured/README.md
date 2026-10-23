@@ -1,8 +1,8 @@
-# SimpleBlog — Version 2 (secured) — starting point
+# SimpleBlog — Version 2 (secured)
 
 This folder starts as an exact copy of `../vulnerable/` at git tag
-`v1-vulnerable`. **Nothing has been fixed yet.** This is Role B's
-(Defender's) working folder for Part 2 of the assignment — see
+`v1-vulnerable`. The three planted flaws and the bonus hardening are now fixed. This is Role B's
+(Defender's) patched build for Part 2 of the assignment — see
 [`SECURITY_TODO.md`](SECURITY_TODO.md) for the full checklist before
 changing anything.
 

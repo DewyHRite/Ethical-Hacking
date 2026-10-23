@@ -1,7 +1,7 @@
 # Security TODO — Version 2 ("secured" build)
 
 Status: PATCHED (2026-10-17). All items below are implemented in app.py, init_db.py and templates/.
-The bcrypt bonus uses werkzeug scrypt hashes. Pre-patch copies are in backups/. Not yet tagged v2-secured.
+The password-hashing bonus uses werkzeug scrypt hashes. Pre-patch copies are in backups/.
 This checklist maps the assignment's required measures (Part 2, 20 marks + bonus)
 onto the code. Each `VULNERABLE (...)` comment from v1 was replaced with a `FIXED (...)`
 comment explaining the fix, so the before/after is visible in the diff for the report.
